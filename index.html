@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Start Page</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --fg:#202124; --bd:#dfe1e5; --sh:rgba(32,33,36,.28); --mut:#73726c; --cfg:#141413;
+          --border:1px; --pad:20px; --icon:20px; --gap:12px;
+          --inset:calc(var(--border) + var(--pad) + var(--icon) + var(--gap)); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --bd:#5f6368; --sh:rgba(0,0,0,.6); --mut:#a8a69e; --cfg:#faf9f5; } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); display: flex; justify-content: center; align-items: flex-start;
+         font: 17px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { width: min(584px, 90vw); margin-top: 10vh; padding-bottom: 6vh; }
+  p.note, label.title { display: block; margin: 0; padding: 0 0 0 var(--inset); font-family: ui-serif, Georgia, Cambria, "Times New Roman", serif; }
+  p.note { margin-bottom: 22px; font-size: 16px; color: var(--mut); }
+  label.title { margin-bottom: 10px; font-size: 16px; color: var(--mut); }
+  .box { display: flex; align-items: center; gap: var(--gap); height: 46px; padding: 0 var(--pad);
+         border: var(--border) solid var(--bd); border-radius: 24px; background: var(--bg); transition: box-shadow .15s; }
+  .box:hover, .box:focus-within { box-shadow: 0 1px 6px var(--sh); border-color: transparent; }
+  svg { width: var(--icon); height: var(--icon); flex: none; opacity: .55; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 17px;
+          -webkit-appearance: none; appearance: none; }
+  input::-webkit-search-decoration, input::-webkit-search-cancel-button { display: none; }
+  .field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+  .field input { position: relative; z-index: 1; width: 100%; padding: 0; line-height: normal; }
+  .ghost { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none;
+           white-space: pre; overflow: hidden; font: inherit; font-size: 17px; line-height: normal; color: var(--mut); }
+  .ghost .typed { visibility: hidden; }
+  nav { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 4px 12px; }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px;
+          color: var(--fg); text-decoration: none; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  nav a:hover, nav a:focus-visible { background: color-mix(in srgb, var(--fg) 8%, transparent); outline: 0; }
+  nav img { width: 18px; height: 18px; flex: none; border-radius: 3px; }
+</style>
+<main>
+  <p class="note">Started Safari.</p>
+  <form action="https://www.google.com/search" method="get" role="search">
+    <label class="title" for="q">Search in Google</label>
+    <div class="box">
+      <svg viewBox="3 3 19 19"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <div class="field">
+        <div class="ghost" id="ghost" aria-hidden="true"></div>
+        <input id="q" name="q" type="text" autofocus autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+  </form>
+  <nav id="links"></nav>
+  <script>
+    // Favourite sites: [name, url, aliases]. The icon is fetched live from the domain.
+    // Aliases are extra short names the type-ahead matches (prefix match).
+    const SITES = [
+      ['Techmeme', 'https://techmeme.com/', ['tm']],
+      ['Krebs on Security', 'https://krebsonsecurity.com/', ['krebs']],
+      ['404 Media', 'https://www.404media.co/', []],
+      ['BleepingComputer', 'https://www.bleepingcomputer.com/', ['bleeping', 'bc']],
+      ['Ars Technica', 'https://arstechnica.com/', ['ars']],
+      ['Wired', 'https://www.wired.com/', []],
+      ['Schneier on Security', 'https://www.schneier.com/books/schneier-on-security/', ['schneier', 'samir']],
+      ['The Record', 'https://therecord.media/', ['record']],
+      ['THR', 'https://www.hollywoodreporter.com/', ['hollywood reporter']],
+      ['Variety', 'https://variety.com/', []],
+      ['Deadline', 'https://deadline.com/', ['deadline hollywood']],
+      ['TheWrap', 'https://www.thewrap.com/', ['wrap', 'the wrap']],
+      ['Vulture', 'https://www.vulture.com/', []],
+      ['Collider', 'https://collider.com/', []],
+    ];
+    document.getElementById('links').innerHTML = SITES.map(([name, url]) => {
+      const host = new URL(url).hostname;
+      return `<a href="${url}"><img alt="" src="https://www.google.com/s2/favicons?domain=${host}&sz=64">${name}</a>`;
+    }).join('');
+  </script>
+  <script>
+    const q = document.getElementById('q');
+    const f = () => q.focus();
+    f();
+    addEventListener('load', f);
+    addEventListener('pageshow', f);
+    setTimeout(f, 100);
+
+    // Type-ahead over SITES only. Rank: name prefix, alias prefix, word-start in name.
+    const ghost = document.getElementById('ghost');
+    let suggestion = null;
+    const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    function findSite(typed) {
+      const t = typed.toLowerCase();
+      if (t.trim().length < 2) return null;
+      let best = null, bestRank = 9;
+      for (const s of SITES) {
+        const name = s[0].toLowerCase();
+        let rank = 9;
+        if (name.startsWith(t)) rank = 0;
+        else if (s[2].some(a => a.startsWith(t))) rank = 1;
+        else if (name.split(' ').some(w => w.startsWith(t))) rank = 2;
+        if (rank < bestRank) { best = s; bestRank = rank; }
+      }
+      return best && { site: best, prefix: bestRank === 0 };
+    }
+    function updateGhost() {
+      const typed = q.value;
+      suggestion = typed === typed.trimStart() ? findSite(typed) : null;
+      if (!suggestion) { ghost.innerHTML = ''; return; }
+      const { site, prefix } = suggestion;
+      const tail = prefix ? site[0].slice(typed.length) : '  → ' + site[0];
+      ghost.innerHTML = '<span class="typed">' + esc(typed) + '</span>' + esc(tail);
+    }
+    q.addEventListener('input', updateGhost);
+    q.addEventListener('keydown', e => {
+      if (!suggestion) return;
+      const atEnd = q.selectionStart === q.value.length && q.selectionEnd === q.value.length;
+      if (e.key === 'Escape') { suggestion = null; ghost.innerHTML = ''; }
+      else if (e.key === 'Tab' || (e.key === 'ArrowRight' && atEnd)) {
+        e.preventDefault(); q.value = suggestion.site[0]; updateGhost();
+      }
+    });
+
+    document.querySelector('form').addEventListener('submit', e => {
+      const v = q.value.trim();
+      if (!v) { e.preventDefault(); return; }
+      if (suggestion) { e.preventDefault(); location.href = suggestion.site[1]; return; }
+      const hasScheme = /^https?:\/\//i.test(v);
+      const local = /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([\/?#]\S*)?$/i.test(v);
+      const domain = /^[^\s.\/]+(\.[^\s.\/]+)+(:\d+)?([\/?#]\S*)?$/.test(v);
+      if (hasScheme || local || domain) {
+        e.preventDefault();
+        location.href = hasScheme ? v : (local ? 'http://' : 'https://') + v;
+      }
+    });
+  </script>
+</main>
